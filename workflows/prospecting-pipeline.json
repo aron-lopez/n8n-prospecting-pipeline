@@ -2,7 +2,7 @@
   "name": "Prospecting Pipeline",
   "nodes": [
     {
-      "id": "7e543078-7206-4df0-a7ae-ac9c629639de",
+      "id": "bd2609b5-c09b-4f51-8e05-648faa2c00e8",
       "name": "Start",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
@@ -13,7 +13,7 @@
       "parameters": {}
     },
     {
-      "id": "905a32d5-ba22-4d1f-bb8a-b2ffa10a8934",
+      "id": "754c71cf-789f-4718-9872-c987f19c8b83",
       "name": "Companies (input)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -22,11 +22,11 @@
         0
       ],
       "parameters": {
-        "jsCode": "// Step 1 - Input: list of companies to prospect.\n// Later this node will be replaced by a Google Sheets / CSV reader.\nconst companies = [\n  { company: 'Northside Plumbing Co.', website: 'https://example.com', city: 'Austin, TX', industry: 'Home services' },\n  { company: 'Brightpath Dental', website: 'https://example.org', city: 'Miami, FL', industry: 'Healthcare' },\n  { company: 'Lumen Marketing Studio', website: 'https://example.net', city: 'Denver, CO', industry: 'Marketing agency' },\n];\n\n// Normalize every row so later steps always get the same fields\nreturn companies.map(c => ({\n  json: {\n    company: c.company.trim(),\n    website: c.website.trim().toLowerCase(),\n    domain: c.website.replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split('/')[0],\n    city: c.city,\n    industry: c.industry,\n    status: 'new',\n    addedAt: new Date().toISOString(),\n  },\n}));"
+        "jsCode": "// Step 1 - Input: list of companies to prospect.\n// Demo data: fictional companies. Replace with a Google Sheets / CSV reader.\nconst companies = [\n  { company: 'Northside Plumbing Co.', website: 'https://northside-plumbing.example', city: 'Austin, TX', industry: 'Home services', employees: 12, about: 'Family-owned plumbing company. Customers book visits by phone or through a web form; the owner calls every lead back personally, usually the next day.' },\n  { company: 'Brightpath Dental', website: 'https://brightpath-dental.example', city: 'Miami, FL', industry: 'Healthcare', employees: 25, about: 'Dental clinic with two locations. The front desk confirms appointments and sends reminders by hand every morning.' },\n  { company: 'Lumen Marketing Studio', website: 'https://lumen-studio.example', city: 'Denver, CO', industry: 'Marketing agency', employees: 8, about: 'Small agency running ads for local businesses. Client reports are built manually in spreadsheets each month.' },\n  { company: 'Oakridge Steel Fabrication', website: 'https://oakridge-steel.example', city: 'Pittsburgh, PA', industry: 'Manufacturing', employees: 320, about: 'Industrial steel fabricator with an in-house IT team and an enterprise ERP system.' },\n  { company: 'Cafe Solano', website: 'https://cafe-solano.example', city: 'Tucson, AZ', industry: 'Food & beverage', employees: 3, about: 'Single neighborhood coffee shop. Walk-in customers only, no online orders or bookings.' },\n];\n\nreturn companies.map(c => ({\n  json: {\n    company: c.company.trim(),\n    website: c.website.trim().toLowerCase(),\n    domain: c.website.replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split('/')[0],\n    city: c.city,\n    industry: c.industry,\n    employees: c.employees,\n    about: c.about,\n    status: 'new',\n    addedAt: new Date().toISOString(),\n  },\n}));"
       }
     },
     {
-      "id": "4581d8c8-4f09-4bfc-a2b2-6254bf44122d",
+      "id": "2cccff3c-a699-4748-8f5c-8e2649114441",
       "name": "Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -35,9 +35,77 @@
         -220
       ],
       "parameters": {
-        "width": 520,
+        "width": 1180,
         "height": 180,
-        "content": "## Prospecting Pipeline\n1. Input companies ✅\n2. Enrich (website + what they do)\n3. Qualify with AI\n4. Draft personalized email\n5. Output to sheet for human review"
+        "content": "## Prospecting Pipeline\n1. Input companies ✅\n2. Enrich: company profile ✅\n3. Qualify with AI (Claude) ✅\n4. Draft personalized email ✅\n5. Review queue ✅ → next: Google Sheets"
+      }
+    },
+    {
+      "id": "3092a545-8b74-4e23-bb07-d4aca02bb0ad",
+      "name": "Enrich (company profile)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Step 2 - Enrich: build one company profile and the prompt for the AI step.\n// Ideal customer profile (ICP) of the seller: edit this to match the client.\nconst ICP = 'Small service businesses (5-50 employees) in the US that receive leads or bookings by phone, forms or email and still follow up, confirm or report by hand.';\n\nconst system = [\n  'You are a B2B sales research assistant for a freelance automation developer.',\n  'Evaluate how well a company fits the ideal customer profile and, only if it fits, draft a short first email.',\n  'Answer ONLY with valid JSON, no markdown, with these keys:',\n  'fit_score (integer 1-10), fit (boolean, true if fit_score >= 7), reason (one sentence),',\n  'pain_point (the specific manual task automation could remove, or empty string),',\n  'email_subject (string, empty if not a fit), email_body (under 80 words, plain text, no fake claims or invented results, signed as Aron, empty if not a fit). Be concise.',\n].join(' ');\n\nreturn $input.all().map(item => {\n  const c = item.json;\n  const profile = [\n    'Company: ' + c.company,\n    'Industry: ' + c.industry,\n    'Location: ' + c.city,\n    'Employees: ' + c.employees,\n    'Website: ' + c.website,\n    'About: ' + c.about,\n  ].join('\\n');\n  const prompt = 'Ideal customer profile:\\n' + ICP + '\\n\\nCompany profile:\\n' + profile;\n  return { json: { ...c, profile, system, prompt } };\n});"
+      }
+    },
+    {
+      "id": "0ed3f0c3-a7b8-498e-b30c-d48596a6733d",
+      "name": "Qualify & draft (Claude)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 2000, system: $json.system, messages: [{ role: 'user', content: $json.prompt }] }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "081d1fdd-d396-489d-a6ef-3159d3075946",
+      "name": "Parse AI result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Step 3+4 - Parse the AI answer and attach it to each company.\nconst src = $('Enrich (company profile)').all();\nreturn $input.all().map((item, i) => {\n  const c = src[i].json;\n  let ai = {};\n  try {\n    const text = (item.json.content || []).filter(p => p.type === 'text').map(p => p.text).join('').trim();\n    if (item.json.stop_reason === 'max_tokens') throw new Error('AI answer was cut off (max_tokens)');\n    ai = JSON.parse(text.replace(/^```(json)?/i, '').replace(/```$/, '').trim());\n  } catch (e) {\n    ai = { fit_score: 0, fit: false, reason: 'Could not read AI answer: ' + e.message, pain_point: '', email_subject: '', email_body: '' };\n  }\n  return { json: {\n    company: c.company, website: c.website, city: c.city, industry: c.industry, employees: c.employees,\n    fit_score: ai.fit_score, fit: ai.fit, reason: ai.reason, pain_point: ai.pain_point,\n    email_subject: ai.email_subject, email_body: ai.email_body,\n    status: ai.fit ? 'ready_for_review' : 'not_a_fit',\n  } };\n});"
+      }
+    },
+    {
+      "id": "3e40f8fd-aee4-48f6-9d3a-1884c7cbf18c",
+      "name": "Review queue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Step 5 - Review queue: best leads first. Nothing is sent automatically.\n// Next: write these rows to Google Sheets for human review.\nreturn $input.all().sort((a, b) => (b.json.fit_score || 0) - (a.json.fit_score || 0));"
       }
     }
   ],
@@ -47,6 +115,50 @@
         [
           {
             "node": "Companies (input)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Companies (input)": {
+      "main": [
+        [
+          {
+            "node": "Enrich (company profile)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich (company profile)": {
+      "main": [
+        [
+          {
+            "node": "Qualify & draft (Claude)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qualify & draft (Claude)": {
+      "main": [
+        [
+          {
+            "node": "Parse AI result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI result": {
+      "main": [
+        [
+          {
+            "node": "Review queue",
             "type": "main",
             "index": 0
           }

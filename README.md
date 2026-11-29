@@ -2,6 +2,8 @@
 
 Automated B2B prospecting built with n8n: from a raw list of companies to a reviewed, personalized first message.
 
+![Workflow in n8n](docs/workflow.png)
+
 ## What it does
 1. **Input** – reads a list of companies (Google Sheets or CSV).
 2. **Enrich** – finds each company's website and what it does.

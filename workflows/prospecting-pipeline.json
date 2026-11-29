@@ -1,0 +1,60 @@
+{
+  "name": "Prospecting Pipeline",
+  "nodes": [
+    {
+      "id": "7e543078-7206-4df0-a7ae-ac9c629639de",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "905a32d5-ba22-4d1f-bb8a-b2ffa10a8934",
+      "name": "Companies (input)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Step 1 - Input: list of companies to prospect.\n// Later this node will be replaced by a Google Sheets / CSV reader.\nconst companies = [\n  { company: 'Northside Plumbing Co.', website: 'https://example.com', city: 'Austin, TX', industry: 'Home services' },\n  { company: 'Brightpath Dental', website: 'https://example.org', city: 'Miami, FL', industry: 'Healthcare' },\n  { company: 'Lumen Marketing Studio', website: 'https://example.net', city: 'Denver, CO', industry: 'Marketing agency' },\n];\n\n// Normalize every row so later steps always get the same fields\nreturn companies.map(c => ({\n  json: {\n    company: c.company.trim(),\n    website: c.website.trim().toLowerCase(),\n    domain: c.website.replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split('/')[0],\n    city: c.city,\n    industry: c.industry,\n    status: 'new',\n    addedAt: new Date().toISOString(),\n  },\n}));"
+      }
+    },
+    {
+      "id": "4581d8c8-4f09-4bfc-a2b2-6254bf44122d",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -220
+      ],
+      "parameters": {
+        "width": 520,
+        "height": 180,
+        "content": "## Prospecting Pipeline\n1. Input companies ✅\n2. Enrich (website + what they do)\n3. Qualify with AI\n4. Draft personalized email\n5. Output to sheet for human review"
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Companies (input)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
